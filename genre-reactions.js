@@ -102,7 +102,7 @@ var url = Lampa.TMDB.api(
     var items = list.map(function (x, i) {
       return {
         title: (i + 1) + '. ' + x.title + (x.year ? ' (' + x.year + ')' : ''),
-        subtitle: '★ ' + x.rating.toFixed(2) + ' · реакций: ' + x.votes,
+        subtitle: '★ ' + (x.rating * 2).toFixed(1) + ' / 10 · реакций: ' + x.votes,
         item: x
       };
     });
