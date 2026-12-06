@@ -127,7 +127,7 @@ var url = Lampa.TMDB.api(
       var title = (i + 1) + '. ' + x.title + (x.year ? ' (' + x.year + ')' : '');
       var subtitle = '★ ' + (x.rating * 2).toFixed(1) + ' / 10 · реакций: ' + x.votes;
       var row = $('<div class="selectbox-item selector"></div>').css({display:'flex', alignItems:'center'});
-      var slot = $('<div aria-hidden="true"></div>').css({width:'2em', height:'3em', flex:'0 0 2em', marginRight:'0.7em', overflow:'hidden', borderRadius:'0.16em', background:'rgba(128,128,128,0.18)'}).appendTo(row);
+      var slot = $('<div aria-hidden="true"></div>').css({width:'4em', height:'6em', flex:'0 0 4em', marginRight:'0.7em', overflow:'hidden', borderRadius:'0.16em', background:'rgba(128,128,128,0.18)'}).appendTo(row);
       var path = x.card && x.card.poster_path;
       if (path) {
         var url = Lampa.TMDB.image('t/p/w92/' + path.replace(/^\/+/, ''));
