@@ -43,12 +43,13 @@
   ];
 
   function calc(list) {
-    var v = 0, s = 0;
+    var v = 0, s = 0, counts = {fire:0, nice:0, think:0, bore:0, shit:0};
     (list || []).forEach(function (r) {
       var c = +r.counter || 0;
+      if (Object.prototype.hasOwnProperty.call(counts, r.type)) counts[r.type] += c;
       v += c; s += c * (W[r.type] || 0);
     });
-    return { votes: v, avg: v ? s / v : 0 };
+    return { counts: counts, votes: v, avg: v ? s / v : 0 };
   }
 
   function getReactions(id, cb) {
@@ -78,7 +79,7 @@ var url = Lampa.TMDB.api(
   }
 
   function rateGenre(period, genreId, done) {
-    var key = 'genre_react_v3_' + period.end + '_' + genreId;
+    var key = 'genre_react_v4_' + period.end + '_' + genreId;
     var cache = Lampa.Storage.get(key, '');
     if (cache && cache.time && Date.now() - cache.time < CACHE_TTL)
       return done(cache.data);
@@ -111,7 +112,7 @@ var url = Lampa.TMDB.api(
           var rating = (x.r.votes * x.r.avg + MIN_VOTES * C) / (x.r.votes + MIN_VOTES);
           return {
             id: x.m.id, title: x.m.title, year: (x.m.release_date || '').slice(0, 4),
-            rating: rating, votes: x.r.votes, card: x.m
+            rating: rating, votes: x.r.votes, counts: x.r.counts, card: x.m
           };
         }).sort(function (a, b) { return b.rating - a.rating; });
         if (res.length) Lampa.Storage.set(key, { time: Date.now(), data: res });
@@ -121,7 +122,48 @@ var url = Lampa.TMDB.api(
     });
   }
 
-  function showResults(period, genre, list) {
+  function showFilm(period, genre, list, x) {
+    var data = x.card || {};
+    function field(label, value) {
+      var row = $('<div class="selectbox-item selector"></div>');
+      $('<div></div>').css({fontWeight:'bold'}).text(label).appendTo(row);
+      var body = $('<div></div>').css({marginTop:'.25em', whiteSpace:'normal', lineHeight:'1.4'}).text(value).appendTo(row);
+      return {title:label, html:row, body:body, noenter:true};
+    }
+    var country = field('Страны производства', 'Загрузка…');
+    var names = {10770:'Телефильм'};
+    GENRES.forEach(function(g) { names[g.id] = g.t; });
+    var genres = field('Жанры', (data.genre_ids || []).map(function(id){return names[id];}).filter(Boolean).join(', ') || 'Загрузка…');
+    var reactions = field('Реакции зрителей', '');
+    reactions.body.css({display:'flex', flexWrap:'wrap'});
+    [['fire','🔥'],['nice','🙂'],['think','🤔'],['bore','🥱'],['shit','💩']].forEach(function(r){
+      var group = $('<span></span>').css({display:'inline-flex',alignItems:'center',marginRight:'.8em'}).appendTo(reactions.body);
+      var icon = $('<img>').css({width:'1.6em',height:'1.6em',marginRight:'.2em'}).attr('alt',r[1]).appendTo(group);
+      icon.one('error',function(){ $(this).replaceWith($('<span></span>').text(r[1])); }).attr('src', Lampa.Utils.protocol()+Lampa.Manifest.cub_domain+'/img/reactions/'+r[0]+'.svg');
+      $('<span></span>').text(String(x.counts[r[0]] || 0)).appendTo(group);
+    });
+    var overview = field('Описание', data.overview || 'Загрузка…');
+    var closed = false;
+    Lampa.Select.show({title:x.title + (x.year ? ' ('+x.year+')' : ''), items:[country, genres, reactions, overview, {title:'← К списку фильмов'}], onBack:back, onSelect:back});
+    function back(){ if(closed) return; closed=true; showResults(period,genre,list,x.id); }
+    function fill(d){
+      if(closed) return;
+      var countries = (d.production_countries || []).map(function(c){
+        try {return new Intl.DisplayNames(['ru'],{type:'region'}).of(c.iso_3166_1) || c.name;} catch(e){return c.name;}
+      }).filter(Boolean);
+      country.body.text(countries.join(', ') || (d.id ? 'Не указаны' : 'Не удалось загрузить'));
+      var labels = (d.genres || []).map(function(g){return g.name;}).filter(Boolean);
+      if(labels.length) genres.body.text(labels.join(', '));
+      else if(genres.body.text()==='Загрузка…') genres.body.text('Нет данных');
+      overview.body.text(d.overview || data.overview || 'Описание недоступно');
+    }
+    if(x.details) return fill(x.details);
+    var net = new Lampa.Reguest();
+    net.timeout(10000);
+    net.silent(Lampa.TMDB.api('movie/'+x.id+'?api_key='+encodeURIComponent(Lampa.TMDB.key())+'&language=ru-RU'), function(d){if(d && d.id) x.details=d; fill(d || {});}, function(){fill({});});
+  }
+
+  function showResults(period, genre, list, focusId) {
     if (!list.length) return Lampa.Noty.show('Нет фильмов с достаточным числом реакций');
     var items = list.map(function (x, i) {
       var title = (i + 1) + '. ' + x.title + (x.year ? ' (' + x.year + ')' : '');
@@ -137,17 +179,14 @@ var url = Lampa.TMDB.api(
       var text = $('<div></div>').css({minWidth:0, flex:'1'}).appendTo(row);
       $('<div class="selectbox-item__title"></div>').text(title).appendTo(text);
       $('<div class="selectbox-item__subtitle"></div>').text(subtitle).appendTo(text);
-      return {title:title, subtitle:subtitle, html:row, item:x};
+      return {title:title, subtitle:subtitle, html:row, selected:x.id === focusId, item:x};
     });
     Lampa.Select.show({
       title: period.title + ' · ' + genre.t + ' — рейтинг по реакциям',
       items: items,
       onBack: function () { pickGenre(period); },
       onSelect: function (a) {
-        Lampa.Activity.push({
-          url: '', component: 'full', id: a.item.id, method: 'movie',
-          card: a.item.card, source: 'tmdb'
-        });
+        showFilm(period, genre, list, a.item);
       }
     });
   }
