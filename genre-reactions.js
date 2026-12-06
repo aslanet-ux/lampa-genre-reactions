@@ -9,68 +9,37 @@
   var CACHE_TTL = 6 * 3600 * 1000;
 
   var PERIODS = [
-  {
-    "title": "До 1990 года включительно",
-    "start": 0,
-    "end": 1990
-  },
-  {
-    "title": "1991–2000",
-    "start": 1991,
-    "end": 2000
-  },
-  {
-    "title": "2001–2005",
-    "start": 2001,
-    "end": 2005
-  },
-  {
-    "title": "2006–2010",
-    "start": 2006,
-    "end": 2010
-  },
-  {
-    "title": "2011–2015",
-    "start": 2011,
-    "end": 2015
-  },
-  {
-    "title": "2016–2020",
-    "start": 2016,
-    "end": 2020
-  },
-  {
-    "title": "2021–2025",
-    "start": 2021,
-    "end": 2025
-  },
-  {
-    "title": "2026",
-    "start": 2026,
-    "end": 2026
-  },
-  {
-    "title": "2027",
-    "start": 2027,
-    "end": 2027
-  },
-  {
-    "title": "2028",
-    "start": 2028,
-    "end": 2028
-  }
-];
+    {"title": "2028", "start": 2028, "end": 2028},
+    {"title": "2027", "start": 2027, "end": 2027},
+    {"title": "2026", "start": 2026, "end": 2026},
+    {"title": "2021–2025", "start": 2021, "end": 2025},
+    {"title": "2016–2020", "start": 2016, "end": 2020},
+    {"title": "2011–2015", "start": 2011, "end": 2015},
+    {"title": "2006–2010", "start": 2006, "end": 2010},
+    {"title": "2001–2005", "start": 2001, "end": 2005},
+    {"title": "1991–2000", "start": 1991, "end": 2000},
+    {"title": "До 1990 года включительно", "start": 0, "end": 1990}
+  ];
 
   var GENRES = [
-    { id: 28, t: 'Боевик' }, { id: 12, t: 'Приключения' },
-    { id: 16, t: 'Мультфильм' }, { id: 35, t: 'Комедия' },
-    { id: 80, t: 'Криминал' }, { id: 99, t: 'Документальный' },
-    { id: 18, t: 'Драма' }, { id: 10751, t: 'Семейный' },
-    { id: 14, t: 'Фэнтези' }, { id: 36, t: 'История' },
-    { id: 27, t: 'Ужасы' }, { id: 10402, t: 'Музыка' },
-    { id: 9648, t: 'Детектив' }, { id: 10749, t: 'Мелодрама' },
-    { id: 878, t: 'Фантастика' }, { id: 53, t: 'Триллер' },
-    { id: 10752, t: 'Военный' }, { id: 37, t: 'Вестерн' }
+    { id: 53, t: 'Триллеры' },
+    { id: 878, t: 'Фантастика' },
+    { id: 12, t: 'Приключение' },
+    { id: 28, t: 'Боевик' },
+    { id: 16, t: 'Мультфильм' },
+    { id: 35, t: 'Комедия' },
+    { id: 80, t: 'Криминал' },
+    { id: 99, t: 'Документальный' },
+    { id: 18, t: 'Драма' },
+    { id: 10751, t: 'Семейный' },
+    { id: 14, t: 'Фэнтези' },
+    { id: 36, t: 'История' },
+    { id: 27, t: 'Ужасы' },
+    { id: 10402, t: 'Музыка' },
+    { id: 9648, t: 'Детектив' },
+    { id: 10749, t: 'Мелодрама' },
+    { id: 10752, t: 'Военный' },
+    { id: 37, t: 'Вестерн' }
   ];
 
   function calc(list) {
@@ -155,11 +124,20 @@ var url = Lampa.TMDB.api(
   function showResults(period, genre, list) {
     if (!list.length) return Lampa.Noty.show('Нет фильмов с достаточным числом реакций');
     var items = list.map(function (x, i) {
-      return {
-        title: (i + 1) + '. ' + x.title + (x.year ? ' (' + x.year + ')' : ''),
-        subtitle: '★ ' + (x.rating * 2).toFixed(1) + ' / 10 · реакций: ' + x.votes,
-        item: x
-      };
+      var title = (i + 1) + '. ' + x.title + (x.year ? ' (' + x.year + ')' : '');
+      var subtitle = '★ ' + (x.rating * 2).toFixed(1) + ' / 10 · реакций: ' + x.votes;
+      var row = $('<div class="selectbox-item selector"></div>').css({display:'flex', alignItems:'center'});
+      var slot = $('<div aria-hidden="true"></div>').css({width:'2em', height:'3em', flex:'0 0 2em', marginRight:'0.7em', overflow:'hidden', borderRadius:'0.16em', background:'rgba(128,128,128,0.18)'}).appendTo(row);
+      var path = x.card && x.card.poster_path;
+      if (path) {
+        var url = Lampa.TMDB.image('t/p/w92/' + path.replace(/^\/+/, ''));
+        $('<img alt="">').css({display:'block', width:'100%', height:'100%', objectFit:'cover'})
+          .one('error', function () { $(this).remove(); }).attr('src', url).appendTo(slot);
+      }
+      var text = $('<div></div>').css({minWidth:0, flex:'1'}).appendTo(row);
+      $('<div class="selectbox-item__title"></div>').text(title).appendTo(text);
+      $('<div class="selectbox-item__subtitle"></div>').text(subtitle).appendTo(text);
+      return {title:title, subtitle:subtitle, html:row, item:x};
     });
     Lampa.Select.show({
       title: period.title + ' · ' + genre.t + ' — рейтинг по реакциям',
