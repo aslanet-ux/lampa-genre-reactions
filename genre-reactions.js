@@ -41,8 +41,10 @@
     var all = [], left = PAGES;
     for (var p = 1; p <= PAGES; p++) (function (page) {
       var net = new Lampa.Reguest();
-      var url = Lampa.TMDB.api('discover/movie?with_genres=' + genreId +
-        '&sort_by=vote_count.desc&language=ru&page=' + page);
+var url = Lampa.TMDB.api(
+  'discover/movie?api_key=' + encodeURIComponent(Lampa.TMDB.key()) +
+  '&with_genres=' + genreId +
+  '&sort_by=vote_count.desc&language=ru-RU&page=' + page);
       var fin = function (res) {
         all = all.concat(res || []);
         if (--left === 0) cb(all);
@@ -52,7 +54,7 @@
   }
 
   function rateGenre(genreId, done) {
-    var key = 'genre_react_' + genreId;
+    var key = 'genre_react_v2_' + genreId;
     var cache = Lampa.Storage.get(key, '');
     if (cache && cache.time && Date.now() - cache.time < CACHE_TTL)
       return done(cache.data);
@@ -60,7 +62,9 @@
     getMovies(genreId, function (movies) {
       var out = [], queue = movies.slice(), active = 0, LIMIT = 5, finished = 0;
       var total = queue.length;
-      if (!total) return done([]);
+      if (!total) {
+  return Lampa.Noty.show('TMDB не вернул фильмы. До проверки реакций CUB не дошло.');
+}
 
       function next() {
         while (active < LIMIT && queue.length) {
