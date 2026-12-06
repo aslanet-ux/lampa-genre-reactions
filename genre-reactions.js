@@ -8,6 +8,59 @@
   var PAGES = 3;        // страниц TMDB (по 20 фильмов)
   var CACHE_TTL = 6 * 3600 * 1000;
 
+  var PERIODS = [
+  {
+    "title": "До 1990 года включительно",
+    "start": 0,
+    "end": 1990
+  },
+  {
+    "title": "1991–2000",
+    "start": 1991,
+    "end": 2000
+  },
+  {
+    "title": "2001–2005",
+    "start": 2001,
+    "end": 2005
+  },
+  {
+    "title": "2006–2010",
+    "start": 2006,
+    "end": 2010
+  },
+  {
+    "title": "2011–2015",
+    "start": 2011,
+    "end": 2015
+  },
+  {
+    "title": "2016–2020",
+    "start": 2016,
+    "end": 2020
+  },
+  {
+    "title": "2021–2025",
+    "start": 2021,
+    "end": 2025
+  },
+  {
+    "title": "2026",
+    "start": 2026,
+    "end": 2026
+  },
+  {
+    "title": "2027",
+    "start": 2027,
+    "end": 2027
+  },
+  {
+    "title": "2028",
+    "start": 2028,
+    "end": 2028
+  }
+];
+
   var GENRES = [
     { id: 28, t: 'Боевик' }, { id: 12, t: 'Приключения' },
     { id: 16, t: 'Мультфильм' }, { id: 35, t: 'Комедия' },
@@ -37,13 +90,15 @@
                     function () { cb(null); });
   }
 
-  function getMovies(genreId, cb) {
+  function getMovies(period, genreId, cb) {
     var all = [], left = PAGES;
     for (var p = 1; p <= PAGES; p++) (function (page) {
       var net = new Lampa.Reguest();
 var url = Lampa.TMDB.api(
   'discover/movie?api_key=' + encodeURIComponent(Lampa.TMDB.key()) +
   '&with_genres=' + genreId +
+  (period.start ? '&primary_release_date.gte=' + period.start + '-01-01' : '') +
+  '&primary_release_date.lte=' + period.end + '-12-31' +
   '&sort_by=vote_count.desc&language=ru-RU&page=' + page);
       var fin = function (res) {
         all = all.concat(res || []);
@@ -53,13 +108,13 @@ var url = Lampa.TMDB.api(
     })(p);
   }
 
-  function rateGenre(genreId, done) {
-    var key = 'genre_react_v2_' + genreId;
+  function rateGenre(period, genreId, done) {
+    var key = 'genre_react_v3_' + period.end + '_' + genreId;
     var cache = Lampa.Storage.get(key, '');
     if (cache && cache.time && Date.now() - cache.time < CACHE_TTL)
       return done(cache.data);
 
-    getMovies(genreId, function (movies) {
+    getMovies(period, genreId, function (movies) {
       var out = [], queue = movies.slice(), active = 0, LIMIT = 5, finished = 0;
       var total = queue.length;
       if (!total) {
@@ -90,14 +145,14 @@ var url = Lampa.TMDB.api(
             rating: rating, votes: x.r.votes, card: x.m
           };
         }).sort(function (a, b) { return b.rating - a.rating; });
-        Lampa.Storage.set(key, { time: Date.now(), data: res });
+        if (res.length) Lampa.Storage.set(key, { time: Date.now(), data: res });
         done(res);
       }
       next();
     });
   }
 
-  function showResults(genre, list) {
+  function showResults(period, genre, list) {
     if (!list.length) return Lampa.Noty.show('Нет фильмов с достаточным числом реакций');
     var items = list.map(function (x, i) {
       return {
@@ -107,9 +162,9 @@ var url = Lampa.TMDB.api(
       };
     });
     Lampa.Select.show({
-      title: genre.t + ' — рейтинг по реакциям',
+      title: period.title + ' · ' + genre.t + ' — рейтинг по реакциям',
       items: items,
-      onBack: function () { pickGenre(); },
+      onBack: function () { pickGenre(period); },
       onSelect: function (a) {
         Lampa.Activity.push({
           url: '', component: 'full', id: a.item.id, method: 'movie',
@@ -119,21 +174,30 @@ var url = Lampa.TMDB.api(
     });
   }
 
-  function pickGenre() {
+  function pickGenre(period) {
     Lampa.Select.show({
-      title: 'Рейтинг по реакциям: жанр',
+      title: period.title + ' — выберите жанр',
       items: GENRES.map(function (g) { return { title: g.t, genre: g }; }),
-      onBack: function () { Lampa.Controller.toggle('menu'); },
+      onBack: pickPeriod,
       onSelect: function (a) {
         Lampa.Noty.show('Считаю рейтинг: ' + a.genre.t + '…');
-        rateGenre(a.genre.id, function (list) { showResults(a.genre, list); });
+        rateGenre(period, a.genre.id, function (list) { showResults(period, a.genre, list); });
       }
+    });
+  }
+
+  function pickPeriod() {
+    Lampa.Select.show({
+      title: 'Рейтинг по реакциям: год выхода',
+      items: PERIODS,
+      onSelect: function (period) { pickGenre(period); },
+      onBack: function () { Lampa.Controller.toggle('menu'); }
     });
   }
 
   function init() {
     var btn = $('<li class="menu__item selector"><div class="menu__text">Рейтинг по реакциям</div></li>');
-    btn.on('hover:enter', pickGenre);
+    btn.on('hover:enter', pickPeriod);
     $('.menu .menu__list').eq(0).append(btn);
   }
 
