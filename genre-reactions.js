@@ -160,7 +160,23 @@ var url = Lampa.TMDB.api(
     }
     setPoster(data.poster_path);
     var closed = false;
-    Lampa.Select.show({title:x.title + (x.year ? ' ('+x.year+')' : ''), items:[{title:x.title,html:header,noenter:true}, reactions, overview, {title:'← К списку фильмов'}], onBack:back, onSelect:back});
+    var card = $.extend({}, data, {id:x.id, source:'tmdb', media_type:'movie'});
+    $('<div></div>').text('OK — открыть карточку фильма').css({marginTop:'.8em',opacity:'.75'}).appendTo(info);
+    var bookmark = {title:'В закладках', checkbox:true, checked:!!Lampa.Favorite.check(card).book};
+    Lampa.Select.show({
+      title:x.title + (x.year ? ' ('+x.year+')' : ''),
+      items:[{title:x.title,html:header,action:'open'}, bookmark, reactions, overview, {title:'← К списку фильмов'}],
+      onCheck:function(){
+        Lampa.Favorite.toggle('book', card);
+        Lampa.Noty.show(bookmark.checked ? 'Фильм добавлен в закладки' : 'Фильм удалён из закладок');
+      },
+      onSelect:function(a){
+        if(a.action !== 'open') return back();
+        closed=true;
+        Lampa.Activity.push({url:'', component:'full', id:x.id, method:'movie', card:card, source:'tmdb'});
+      },
+      onBack:back
+    });
     function back(){ if(closed) return; closed=true; showResults(period,genre,list,x.id); }
     function fill(d){
       if(closed) return;
